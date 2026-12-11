@@ -6,8 +6,51 @@ import { cn } from "@/lib/cn";
 import { moduleConfigs, type ModuleKey } from "@/lib/modules";
 import { workspaceStorageKey } from "@/lib/workspace";
 import { AnimatePresence, motion } from "framer-motion";
-import { Download, Plus, Search, X } from "lucide-react";
+import { Download, Pencil, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import type { RecordRow } from "@/lib/demo-data";
+
+function settlementCells(values: Record<string, string>, id: string) {
+  const amount = (label: string) => Number(values[label] || 0) || 0;
+  const partyFreight = amount("Party freight amount (₹)");
+  const partyReceived = amount("Received from party (₹)");
+  const transporterFreight = amount("Transporter freight amount (₹)");
+  const transporterPaid = amount("Paid to transporter (₹)");
+  const driverPay = amount("Driver pay amount (₹)");
+  const driverPaid = amount("Paid to driver (₹)");
+  const expenses = amount("Trip expenses (₹)");
+  const partyDue = Math.max(0, partyFreight - partyReceived);
+  const transporterDue = Math.max(0, transporterFreight - transporterPaid);
+  const driverDue = Math.max(0, driverPay - driverPaid);
+  const commission = partyFreight - transporterFreight - driverPay - expenses;
+  const cash = partyReceived - transporterPaid - driverPaid - expenses;
+  const dueStatus = partyDue + transporterDue + driverDue > 0 ? "Partly settled" : "Settled";
+  return [
+    id,
+    values["LR / trip reference"] || "â€”",
+    values["Customer / party"] || "â€”",
+    String(partyFreight), String(partyReceived), values["Party payment mode"] || "â€”", String(partyDue),
+    values["Transporter name"] || "â€”",
+    String(transporterFreight), String(transporterPaid), values["Transporter payment mode"] || "â€”", String(transporterDue),
+    values["Driver name"] || "â€”",
+    String(driverPay), String(driverPaid), values["Driver payment mode"] || "â€”", String(driverDue),
+    String(expenses), String(commission), String(cash), values["Updated date"] || "â€”", values.Notes || "â€”", dueStatus,
+  ];
+}
+
+function valuesForEdit(moduleKey: ModuleKey, row: RecordRow, fields: string[], hasId: boolean) {
+  if (moduleKey === "settlements") {
+    const positions: Record<string, number> = {
+      "LR / trip reference": 1, "Customer / party": 2, "Party freight amount (₹)": 3,
+      "Received from party (₹)": 4, "Party payment mode": 5, "Transporter name": 7,
+      "Transporter freight amount (₹)": 8, "Paid to transporter (₹)": 9, "Transporter payment mode": 10,
+      "Driver name": 12, "Driver pay amount (₹)": 13, "Paid to driver (₹)": 14,
+      "Driver payment mode": 15, "Trip expenses (₹)": 17, "Updated date": 20, Notes: 21,
+    };
+    return Object.fromEntries(fields.map((field) => [field, row.cells[positions[field]] === "â€”" ? "" : row.cells[positions[field]] || ""]));
+  }
+  return Object.fromEntries(fields.map((field, index) => [field, row.cells[index + (hasId ? 1 : 0)] === "â€”" ? "" : row.cells[index + (hasId ? 1 : 0)] || ""]));
+}
 
 function optionsForField(field: string, moduleKey: ModuleKey) {
   const value = field.toLowerCase();
@@ -19,7 +62,7 @@ function optionsForField(field: string, moduleKey: ModuleKey) {
   }
   if (value === "post type") return ["Truck available", "Load needed"];
   if (value === "role") return ["Admin", "Operations", "Dispatch", "Accounts", "Read only"];
-  if (value === "payment mode") return ["Cash", "UPI", "NEFT / RTGS", "IMPS", "Cheque"];
+  if (/payment mode/.test(value)) return ["Cash", "UPI", "NEFT / RTGS", "IMPS", "Cheque"];
   if (value === "payment terms") return ["Paid", "To Pay", "To be billed"];
   if (value === "party type") return ["Customer", "Supplier", "Transporter", "Broker", "Customer & supplier"];
   if (value === "access scope") return ["All workspace tools", "Operations & movement", "Accounts", "Read only"];
@@ -57,12 +100,15 @@ function suggestionsForField(field: string, get: (key: string) => { cells: strin
 
 export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
   const config = moduleConfigs[moduleKey];
-  const { get, add } = useRecords();
+  const { get, add, update } = useRecords();
   const rows = get(moduleKey);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<RecordRow | null>(null);
   const [formError, setFormError] = useState("");
+  const startCreate = () => { setEditing(null); setValues({}); setFormError(""); setOpen(true); };
+  const startEdit = (row: RecordRow) => { setEditing(row); setValues(valuesForEdit(moduleKey, row, config.fields, /\b(id|no\.?|number|voucher|reference)\b/i.test(config.columns[0]))); setFormError(""); setOpen(true); };
 
   useEffect(() => {
     if (!open) return;
@@ -102,17 +148,23 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
       return;
     }
     setFormError("");
-    const fields = config.fields.map((field) => values[field] || "â€”");
+    const fields = config.fields.map((field) => values[field] || "—");
     const firstColumnIsId = /\b(id|no\.?|number|voucher|reference)\b/i.test(config.columns[0]);
-    let cells = firstColumnIsId ? [`New ${config.singular}`, ...fields] : fields;
-    if (moduleKey === "billing") {
+    let cells = editing
+      ? (firstColumnIsId ? [editing.cells[0], ...fields] : fields)
+      : (firstColumnIsId ? [`New ${config.singular}`, ...fields] : fields);
+    if (moduleKey === "settlements") {
+      cells = settlementCells(values, editing?.cells[0] || `SET-${Date.now()}`);
+    } else if (moduleKey === "billing" && !editing) {
       const configured = Number(localStorage.getItem(workspaceStorageKey("transweb-invoice-next")));
       const latest = rows.reduce((max, row) => Math.max(max, Number(row.cells[0]?.match(/\d+/)?.[0]) || 0), 901);
       const invoiceNumber = Number.isInteger(configured) && configured > 0 ? configured : latest + 1;
       cells = [`INV-${invoiceNumber}`, ...fields];
       localStorage.setItem(workspaceStorageKey("transweb-invoice-next"), String(invoiceNumber + 1));
     }
-    add(moduleKey, cells, "Open");
+    if (editing) update(moduleKey, editing.id, cells, cells[cells.length - 1]);
+    else add(moduleKey, cells, moduleKey === "settlements" ? cells[cells.length - 1] : "Open");
+    setEditing(null);
     setValues({});
     setOpen(false);
   };
@@ -140,7 +192,7 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
           <h1 className="display-title mt-2 text-3xl">{config.title}</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">{config.subtitle}</p>
         </div>
-        <Button variant="accent" onClick={() => setOpen(true)}>
+        <Button variant="accent" onClick={startCreate}>
           <Plus size={17} /> New {config.singular}
         </Button>
       </div>
@@ -154,7 +206,7 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${config.title.toLowerCase()}â€¦`}
+            placeholder={`Search ${config.title.toLowerCase()}Ã¢â‚¬Â¦`}
             className="h-11 w-full rounded-xl border border-line bg-panel-soft pl-10 pr-4 text-sm outline-none ring-accent/20 focus:bg-panel focus:ring-4"
           />
         </div>
@@ -176,13 +228,14 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
                     {c}
                   </th>
                 ))}
+                <th className="whitespace-nowrap px-4 py-4">Action</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={config.columns.length}
+                    colSpan={config.columns.length + 1}
                     className="px-4 py-20 text-center text-muted"
                   >
                     <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-panel-soft text-accent">
@@ -214,6 +267,7 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
                         )}
                       </td>
                     ))}
+                    <td className="px-4 py-3.5"><button type="button" onClick={() => startEdit(row)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-bold text-accent-dark transition hover:bg-accent-soft"><Pencil size={13} /> Edit</button></td>
                   </motion.tr>
                 ))
               )}
@@ -248,10 +302,13 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
                     Add to {config.title}
                   </div>
                   <h2 id="create-record-title" className="mt-3 font-display text-2xl font-bold tracking-tight text-navy">
-                    New {config.singular}
+                    {editing ? `Edit ${config.singular.toLowerCase()}` : `New ${config.singular}`}
                   </h2>
                   <p className="mt-1.5 max-w-md text-sm leading-5 text-muted">
-                    Add the details your team needs to find this {config.singular.toLowerCase()} later.
+                    {editing
+                      ? moduleKey === "settlements" ? "Update cumulative amounts received or paid so the remaining balances and commission recalculate." : "Update the amounts and details for this record."
+                      : moduleKey === "settlements" ? "Enter agreed totals and amounts already received or paid. Edit this same LR after each part payment. Use 0 if nothing has been received or paid yet."
+                      : `Add the details your team needs to find this ${config.singular.toLowerCase()} later.`}
                   </p>
                 </div>
                 <button
@@ -267,11 +324,12 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
                 <div className="desk-scroll grid flex-1 content-start gap-x-4 gap-y-4 overflow-y-auto px-5 py-5 sm:grid-cols-2 sm:px-7 sm:py-6">
                   {config.fields.map((field, index) => {
                     const lower = field.toLowerCase();
-                    const type = /date|valid until/.test(lower) ? "date" : /amount|rate|cost|balance|subtotal|tax|quantity|packages|capacity|weight|advance|debit|credit/.test(lower) ? "number" : /email/.test(lower) ? "email" : /mobile|phone/.test(lower) ? "tel" : "text";
+                    const type = /date|valid until/.test(lower) ? "date" : /amount|rate|cost|balance|subtotal|tax|quantity|packages|capacity|weight|advance|debit|credit|received|paid to|expenses/.test(lower) ? "number" : /email/.test(lower) ? "email" : /mobile|phone/.test(lower) ? "tel" : "text";
                     const required = (config.requiredFields ?? [config.fields[0]]).includes(field);
                     const suggestions = suggestionsForField(field, get);
                     const listId = `suggestions-${moduleKey}-${field.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-                    const placeholder = /business name|company|customer|party|supplier|transporter|consignor|consignee/.test(lower)
+                    const placeholder = moduleKey === "settlements" && type === "number" ? "Enter amount (0 if none yet)"
+                      : /business name|company|customer|party|supplier|transporter|consignor|consignee/.test(lower)
                       ? "e.g. Mehta Logistics"
                       : /city/.test(lower) ? "e.g. Pune"
                       : /gstin/.test(lower) ? "Enter GSTIN (optional)"
@@ -316,7 +374,7 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
                 </div>
                 <div className="flex flex-col-reverse gap-2 border-t border-line bg-panel-soft/50 px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} className="sm:min-w-28">Cancel</Button>
-                  <Button type="submit" variant="accent" className="sm:min-w-36" size="md">Save {config.singular}</Button>
+                  <Button type="submit" variant="accent" className="sm:min-w-36" size="md">{editing ? "Save changes" : `Save ${config.singular}`}</Button>
                 </div>
               </form>
             </motion.section>

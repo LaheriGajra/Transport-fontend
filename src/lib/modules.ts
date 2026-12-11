@@ -18,6 +18,7 @@ export type ModuleKey =
   | "maintenance"
   | "bank-ledger"
   | "outstanding"
+  | "settlements"
   | "billing"
   | "payment-receipts"
   | "paid-advice"
@@ -282,6 +283,16 @@ export const moduleConfigs: Record<string, ModuleConfig> = {
     columns: ["Party", "Invoice / LR", "Due date", "Amount due", "Last follow-up date", "Next follow-up date", "Status"],
     fields: ["Party name", "Invoice / LR number", "Due date", "Amount due", "Last follow-up date", "Next follow-up date", "Status"],
     requiredFields: ["Party name", "Invoice / LR number", "Due date", "Amount due", "Next follow-up date"],
+    group: "accounts",
+  },
+  settlements: {
+    key: "settlements",
+    title: "Trip settlements",
+    subtitle: "Track party collections, transporter and driver payouts, balances and your estimated commission for each LR.",
+    singular: "Trip settlement",
+    columns: ["Settlement ID", "LR / trip", "Customer / party", "Party freight (₹)", "Received from party (₹)", "Receipt mode", "Party due (₹)", "Transporter", "Transporter freight (₹)", "Paid to transporter (₹)", "Payout mode", "Transporter due (₹)", "Driver", "Driver pay (₹)", "Paid to driver (₹)", "Payout mode", "Driver due (₹)", "Trip expenses (₹)", "Estimated commission (₹)", "Cash position (₹)", "Updated", "Notes", "Status"],
+    fields: ["LR / trip reference", "Customer / party", "Party freight amount (₹)", "Received from party (₹)", "Party payment mode", "Transporter name", "Transporter freight amount (₹)", "Paid to transporter (₹)", "Transporter payment mode", "Driver name", "Driver pay amount (₹)", "Paid to driver (₹)", "Driver payment mode", "Trip expenses (₹)", "Updated date", "Notes"],
+    requiredFields: ["LR / trip reference", "Customer / party", "Party freight amount (₹)", "Received from party (₹)", "Transporter name", "Transporter freight amount (₹)", "Paid to transporter (₹)", "Driver name", "Driver pay amount (₹)", "Paid to driver (₹)"],
     group: "accounts",
   },
   reports: {

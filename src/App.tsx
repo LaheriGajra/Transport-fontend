@@ -19,6 +19,7 @@ const TrackingPage = lazy(() => import("@/app/(desk)/desk/tracking/page"));
 const SettingsPage = lazy(() => import("@/app/(desk)/desk/settings/page"));
 const ModulePage = lazy(() => import("@/components/desk/ModulePage").then((mod) => ({ default: mod.ModulePage })));
 const ReportsDashboard = lazy(() => import("@/components/desk/ReportsDashboard").then((mod) => ({ default: mod.ReportsDashboard })));
+const SettlementDashboard = lazy(() => import("@/components/desk/SettlementDashboard").then((mod) => ({ default: mod.SettlementDashboard })));
 import { moduleConfigs, type ModuleKey } from "@/lib/modules";
 
 function ModuleRoute() {
@@ -27,6 +28,7 @@ function ModuleRoute() {
     return <Navigate to="/desk" replace />;
   }
   if (module === "reports") return <ReportsDashboard />;
+  if (module === "settlements") return <SettlementDashboard />;
   return <ModulePage moduleKey={module as ModuleKey} />;
 }
 

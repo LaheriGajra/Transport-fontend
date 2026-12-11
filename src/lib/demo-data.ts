@@ -119,6 +119,10 @@ export const seedRecords: Record<string, RecordRow[]> = {
     row("Nova Traders", ["Nova Traders", "INV-901", "10 Dec 2026", "â‚¹18,400", "10 Dec Â· Called", "Today", "Follow up"], "Pending"),
     row("Orbit Pharma", ["Orbit Pharma", "LR-24079", "12 Dec 2026", "â‚¹9,800", "09 Dec Â· Email", "12 Dec", "Due soon"], "Pending"),
   ],
+  settlements: [
+    row("SET-24081", ["SET-24081", "LR-24081 / TR-1021", "Nova Traders", "18400", "12000", "UPI", "6400", "Shakti Transport", "12000", "8000", "NEFT / RTGS", "4000", "Ramesh Patil", "1800", "1000", "UPI", "800", "500", "4100", "2500", "11 Dec 2026", "Part receipt and advances logged", "Partly settled"], "Pending"),
+    row("SET-24080", ["SET-24080", "LR-24080 / TR-1018", "Singh Exports", "12250", "12250", "NEFT / RTGS", "0", "Shakti Transport", "8000", "8000", "UPI", "0", "Imran Sheikh", "1200", "1200", "Cash", "0", "350", "2700", "4700", "10 Dec 2026", "All balances settled", "Settled"], "Paid"),
+  ],
   reports: [
     row("R-1", ["GST summary", "Taxable invoices by month", "Mar 2026", "Export"]),
     row("R-2", ["LR register", "All bilty for date range", "01â€“07 Mar", "Export"]),

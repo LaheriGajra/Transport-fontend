@@ -27,6 +27,7 @@ export function ReportsDashboard() {
   const outstanding = get("outstanding");
   const expenses = get("expenses");
   const fleet = get("fleet");
+  const settlements = get("settlements");
 
   const invoiceTotal = invoices.reduce((sum, row) => sum + amount(row.cells[5]), 0);
   const expenseTotal = expenses.reduce((sum, row) => sum + amount(row.cells[5]), 0);
@@ -90,6 +91,15 @@ export function ReportsDashboard() {
       count: `${fleet.length} vehicles`,
       exportName: "fleet-register.csv",
       report: { headers: ["Vehicle ID", "Vehicle", "Type", "Driver", "Capacity", "Status"], rows: fleet.map((r) => r.cells) },
+    },
+    {
+      icon: Wallet,
+      group: "SETTLEMENTS",
+      title: "Trip payments & commission",
+      description: "Party collections, transporter and driver balances, estimated commission and cash position per LR.",
+      count: `${settlements.length} trip settlements`,
+      exportName: "trip-settlements-commission.csv",
+      report: { headers: ["Settlement ID", "LR / trip", "Customer / party", "Party freight", "Received from party", "Receipt mode", "Party due", "Transporter", "Transporter freight", "Paid to transporter", "Payout mode", "Transporter due", "Driver", "Driver pay", "Paid to driver", "Payout mode", "Driver due", "Trip expenses", "Estimated commission", "Cash position", "Updated", "Notes", "Status"], rows: settlements.map((r) => r.cells) },
     },
   ];
 

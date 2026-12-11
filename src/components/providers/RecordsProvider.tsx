@@ -15,6 +15,7 @@ import {
 type Ctx = {
   get: (key: string) => RecordRow[];
   add: (key: string, cells: string[], status?: string) => void;
+  update: (key: string, id: string, cells: string[], status?: string) => void;
 };
 
 const RecordsContext = createContext<Ctx | null>(null);
@@ -70,7 +71,15 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     });
   }, [email, loadedEmail]);
 
-  const value = useMemo(() => ({ get, add }), [get, add]);
+  const update = useCallback((key: string, id: string, cells: string[], status?: string) => {
+    if (!email || loadedEmail !== email) return;
+    setStore((prev) => ({
+      ...prev,
+      [key]: (prev[key] ?? []).map((row) => row.id === id ? { ...row, cells, status: status ?? row.status } : row),
+    }));
+  }, [email, loadedEmail]);
+
+  const value = useMemo(() => ({ get, add, update }), [get, add, update]);
   return (
     <RecordsContext.Provider value={value}>{children}</RecordsContext.Provider>
   );

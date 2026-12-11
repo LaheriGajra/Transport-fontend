@@ -89,6 +89,7 @@ export const moreNavGroups: NavGroup[] = [
       { href: "/desk/ledgers", label: "Ledgers", icon: Activity },
       { href: "/desk/bank-ledger", label: "Bank & cash book", icon: Landmark },
       { href: "/desk/outstanding", label: "Outstanding follow-ups", icon: Bell },
+      { href: "/desk/settlements", label: "Trip settlements", icon: Wallet },
       { href: "/desk/reports", label: "Reports", icon: ChartNoAxesCombined },
     ],
   },
