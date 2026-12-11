@@ -1,4 +1,3 @@
-"use client";
 
 import {
   formatInr,
@@ -17,15 +16,15 @@ export function LrPaper({
   copy: LrCopy;
 }) {
   const hideFreight = copy === "Driver";
-  const balance = Math.max(0, Number(bilty.freight) - Number(bilty.advance));
+  const total = Number(bilty.freight) + Number(bilty.otherCharges || 0);
+  const balance = Math.max(0, total - Number(bilty.advance));
 
   return (
     <div className="lrpaper print-sheet">
       <div className="lr-top">
         <div className="lr-brand-block">
           {letterhead.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="lr-logo" src={letterhead.logoUrl} alt={letterhead.name} />
+                  <img className="lr-logo" src={letterhead.logoUrl} alt={letterhead.name} />
           ) : (
             <div className="lr-logo-fallback">
               {letterhead.name
@@ -75,10 +74,14 @@ export function LrPaper({
         <div>
           <b>CONSIGNOR</b>
           <p>{bilty.consignor}</p>
+          {bilty.consignorAddress && <span>{bilty.consignorAddress}</span>}
+          {bilty.consignorGstin && <span>GSTIN: {bilty.consignorGstin}</span>}
         </div>
         <div>
           <b>CONSIGNEE</b>
           <p>{bilty.consignee}</p>
+          {bilty.consigneeAddress && <span>{bilty.consigneeAddress}</span>}
+          {bilty.consigneeGstin && <span>GSTIN: {bilty.consigneeGstin}</span>}
         </div>
       </div>
 
@@ -115,6 +118,8 @@ export function LrPaper({
           <b>Payment terms</b>
           <span>{bilty.paidBy}</span>
         </div>
+        {bilty.billingParty && <div><b>Billing party</b><span>{bilty.billingParty}</span></div>}
+        {bilty.declaredValue ? <div><b>Declared value</b><span>{formatInr(bilty.declaredValue)}</span></div> : null}
       </div>
 
       <table className="lr-goods">
@@ -145,6 +150,12 @@ export function LrPaper({
           <div className="lr-amounts">
             <span>
               Freight: <b>{formatInr(bilty.freight)}</b>
+            </span>
+            <span>
+              Other charges: <b>{formatInr(bilty.otherCharges || 0)}</b>
+            </span>
+            <span>
+              Total: <b>{formatInr(total)}</b>
             </span>
             <span>
               Advance: <b>{formatInr(bilty.advance)}</b>

@@ -1,8 +1,7 @@
-"use client";
 
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/Reveal";
 import { Button } from "@/components/ui/Button";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 
 const services = [
   {

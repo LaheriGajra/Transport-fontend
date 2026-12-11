@@ -1,4 +1,3 @@
-"use client";
 
 import { fadeUp, stagger } from "@/lib/motion";
 import { useMounted } from "@/lib/use-mounted";

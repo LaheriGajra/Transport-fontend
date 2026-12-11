@@ -1,4 +1,3 @@
-"use client";
 
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -10,7 +9,7 @@ import {
   type Letterhead,
 } from "@/lib/company";
 import { ImagePlus, Save } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 import { useEffect, useState } from "react";
 
 export default function LetterheadPage() {
@@ -53,14 +52,14 @@ export default function LetterheadPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="kicker">Office</div>
-          <h1 className="display-title mt-2 text-3xl">Company letterhead</h1>
+          <h1 className="display-title mt-2 text-3xl">Letterhead</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Logo and registered company name appear on every downloaded bilty / LR.
+            Logo and company name print on every LR download.
           </p>
         </div>
-        <Link href="/desk/bilty">
+        <Link href="/desk/bilty?new=1">
           <Button variant="outline" size="sm">
-            Open bilty
+            New LR
           </Button>
         </Link>
       </div>
@@ -70,8 +69,7 @@ export default function LetterheadPage() {
           <h2 className="font-display text-xl font-bold text-navy">Brand on documents</h2>
           <label className="mt-5 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[24px] border border-dashed border-line bg-panel-soft px-4 py-8 text-center transition hover:border-accent/40">
             {form.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+                      <img
                 src={form.logoUrl}
                 alt="Company logo"
                 className="h-24 w-24 rounded-2xl border border-line object-contain bg-white"
@@ -155,8 +153,7 @@ export default function LetterheadPage() {
         <h2 className="font-display text-xl font-bold text-navy">Preview header</h2>
         <div className="mt-4 flex items-start gap-4 rounded-2xl border border-line bg-white p-4 text-[#172b3d]">
           {form.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.logoUrl} alt="" className="h-16 w-16 rounded-xl border object-contain" />
+                  <img src={form.logoUrl} alt="" className="h-16 w-16 rounded-xl border object-contain" />
           ) : (
             <div className="grid h-16 w-16 place-items-center rounded-xl bg-[#122033] text-lg font-bold text-white">
               {form.name.slice(0, 2).toUpperCase()}

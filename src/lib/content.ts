@@ -79,6 +79,36 @@ export const marketingFeatures = [
     blurb:
       "Generate a personalised visiting card and share with parties and brokers.",
   },
+  {
+    title: "Truck & load board",
+    blurb:
+      "Post available vehicles or loads and keep route opportunities easy to review.",
+  },
+  {
+    title: "Rate bids",
+    blurb:
+      "Compare customer and carrier offers, deadlines and booking decisions.",
+  },
+  {
+    title: "Partner directory",
+    blurb:
+      "Keep transporter, broker, agent and workshop contact details together.",
+  },
+  {
+    title: "Vehicle maintenance",
+    blurb:
+      "Record service costs and keep upcoming vehicle maintenance visible.",
+  },
+  {
+    title: "Bank & cash book",
+    blurb:
+      "Review incoming and outgoing transport payments with your daily balances.",
+  },
+  {
+    title: "Outstanding follow-ups",
+    blurb:
+      "Keep due amounts, last contact and the next collection reminder in view.",
+  },
 ];
 
 export const marketingStats = [

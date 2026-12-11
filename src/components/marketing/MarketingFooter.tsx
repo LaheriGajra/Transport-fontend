@@ -1,5 +1,5 @@
 import { Logo } from "@/components/marketing/Logo";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 
 const cols = [
   {
@@ -24,10 +24,10 @@ const cols = [
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-line/80 bg-[#0f1a2b] text-white">
+    <footer className="border-t border-line/80 bg-[#17372f] text-white">
       <div className="mx-auto grid max-w-[1180px] gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
-          <Logo className="[&_.text-navy]:text-white [&_span.text-accent]:text-[#ff6b7a]" />
+          <Logo className="[&_.text-navy]:text-white [&_span.text-accent]:text-[#f2b08f]" />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/65">
             Transport office software for India — bilty, billing and live tracking from one web desk.
           </p>
@@ -50,7 +50,7 @@ export function MarketingFooter() {
         ))}
       </div>
       <div className="border-t border-white/10 px-5 py-5 text-center text-xs text-white/45 sm:px-8">
-        © {new Date().getFullYear()} One Vision Technology · TransWeb / TransportOS
+        © {new Date().getFullYear()} One Vision Technology · Transweb
       </div>
     </footer>
   );

@@ -1,4 +1,3 @@
-"use client";
 
 import { seedRecords, type RecordRow } from "@/lib/demo-data";
 import {
@@ -7,6 +6,7 @@ import {
   useContext,
   useMemo,
   useState,
+  useEffect,
   type ReactNode,
 } from "react";
 
@@ -16,9 +16,27 @@ type Ctx = {
 };
 
 const RecordsContext = createContext<Ctx | null>(null);
+const RECORDS_KEY = "transportos-records";
+
+function readRecords() {
+  try {
+    const saved = localStorage.getItem(RECORDS_KEY);
+    return saved ? { ...seedRecords, ...JSON.parse(saved) } as typeof seedRecords : seedRecords;
+  } catch {
+    return seedRecords;
+  }
+}
 
 export function RecordsProvider({ children }: { children: ReactNode }) {
-  const [store, setStore] = useState(seedRecords);
+  const [store, setStore] = useState(readRecords);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RECORDS_KEY, JSON.stringify(store));
+    } catch {
+      // Keep the current session usable when browser storage is unavailable.
+    }
+  }, [store]);
 
   const get = useCallback((key: string) => store[key] ?? [], [store]);
 

@@ -2,9 +2,8 @@ import type { Config } from "tailwindcss";
 
 export default {
   content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   darkMode: ["class", '[data-theme="dark"]'],
   theme: {
@@ -33,14 +32,14 @@ export default {
         soft: "0 14px 40px var(--shadow)",
         glass: "0 20px 50px rgba(7, 17, 31, 0.14)",
         lift: "0 28px 70px rgba(16, 28, 46, 0.18)",
-        glow: "0 18px 40px rgba(225, 29, 56, 0.28)",
+        glow: "0 14px 32px rgba(37, 99, 235, 0.22)",
         inset: "inset 0 1px 0 rgba(255,255,255,0.65)",
       },
       backgroundImage: {
         "hero-glow":
-          "radial-gradient(1000px 520px at 78% -5%, rgba(225, 29, 56, 0.14), transparent 55%), radial-gradient(800px 420px at 8% 10%, rgba(37, 99, 235, 0.12), transparent 50%)",
+          "radial-gradient(1000px 520px at 78% -5%, rgba(37, 99, 235, 0.12), transparent 55%), radial-gradient(800px 420px at 8% 10%, rgba(20, 184, 166, 0.08), transparent 50%)",
         "desk-glow":
-          "radial-gradient(700px 280px at 100% 0%, rgba(225, 29, 56, 0.08), transparent 50%), radial-gradient(600px 240px at 0% 0%, rgba(37, 99, 235, 0.08), transparent 45%)",
+          "radial-gradient(700px 280px at 100% 0%, rgba(37, 99, 235, 0.07), transparent 50%), radial-gradient(600px 240px at 0% 0%, rgba(20, 184, 166, 0.06), transparent 45%)",
       },
       keyframes: {
         roadMove: {

@@ -1,8 +1,7 @@
-"use client";
 
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/Reveal";
 import { marketingFeatures } from "@/lib/content";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 import { Button } from "@/components/ui/Button";
 
 export default function FeaturesPage() {

@@ -1,9 +1,9 @@
-"use client";
 
 import { LrPaper } from "@/components/desk/LrPaper";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { StatusPill } from "@/components/ui/StatusPill";
+import { cn } from "@/lib/cn";
 import {
   PAYMENT_TERMS,
   formatInr,
@@ -17,16 +17,23 @@ import {
 } from "@/lib/company";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
   Download,
   Eye,
   FileText,
+  Mail,
+  MapPin,
+  MessageCircle,
   Plus,
   Printer,
   Search,
   X,
 } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import Link from "@/components/ui/Link";
+import { useSearchParams } from "react-router-dom";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 const emptyForm = {
   issueDate: new Date().toISOString().slice(0, 10),
@@ -34,6 +41,11 @@ const emptyForm = {
   eway: "",
   consignor: "",
   consignee: "",
+  consignorAddress: "",
+  consignorGstin: "",
+  consigneeAddress: "",
+  consigneeGstin: "",
+  billingParty: "",
   origin: "",
   destination: "",
   truck: "",
@@ -44,25 +56,65 @@ const emptyForm = {
   packages: "",
   weight: "",
   freight: "",
+  otherCharges: "0",
+  declaredValue: "",
   advance: "0",
   paidBy: "To Pay",
   invoiceRef: "",
   remarks: "",
 };
 
-export default function BiltyPage() {
+const STEPS = [
+  { id: 1, label: "Parties & route", title: "Start with the shipment", hint: "Who is sending it, who is receiving it, and where is it going?" },
+  { id: 2, label: "Vehicle & goods", title: "Add vehicle details", hint: "Connect the shipment to a truck, driver and goods description." },
+  { id: 3, label: "Freight & review", title: "Review before you create", hint: "Add freight terms and check the key details on this receipt." },
+] as const;
+
+function BiltyContent() {
   const { user } = useAuth();
+  const [search] = useSearchParams();
   const [items, setItems] = useState<Bilty[]>([]);
   const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
+  const [step, setStep] = useState(1);
+  const [showMore, setShowMore] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState<keyof typeof emptyForm | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [viewing, setViewing] = useState<Bilty | null>(null);
   const [copy, setCopy] = useState<LrCopy>("Default");
   const [ewayHint, setEwayHint] = useState(
-    "Enter 12 digits, then Fetch — demo auto-fill for parties, route and goods."
+    "Optional — enter 12 digits and Fetch to demo-fill fields."
   );
+  const parties = items.flatMap((item) => [item.consignor, item.consignee, item.billingParty || ""]);
+  const vehicles = items.map((item) => item.truck);
+  const drivers = items.map((item) => item.driver);
+  const cities = items.flatMap((item) => [item.origin, item.destination]);
+  const lrSuggestions: Partial<Record<keyof typeof emptyForm, string[]>> = {
+    consignor: [...parties, "Nova Traders", "Singh Exports"],
+    consignee: [...parties, "Mehta Wholesale", "Ravi Stores"],
+    billingParty: parties,
+    truck: [...vehicles, "MH 12 AB 4421", "GJ 01 CD 1188"],
+    driver: [...drivers, "Ramesh Patil", "Imran Sheikh"],
+    transporter: [letterhead?.name || user?.company || "", "Shakti Transport"],
+    origin: [...cities, "Mumbai", "Pune", "Surat", "Vadodara", "Bhiwandi", "Delhi"],
+    destination: [...cities, "Mumbai", "Pune", "Surat", "Vadodara", "Bhiwandi", "Delhi"],
+  };
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeCreate();
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [modalOpen]);
 
   useEffect(() => {
     setItems(readBilties());
@@ -76,6 +128,14 @@ export default function BiltyPage() {
       setLetterhead(readLetterhead());
     }
   }, [user]);
+
+  useEffect(() => {
+    if (search.get("new") === "1") {
+      setStep(1);
+      setShowMore(false);
+      setModalOpen(true);
+    }
+  }, [search]);
 
   const persist = (next: Bilty[]) => {
     setItems(next);
@@ -109,6 +169,23 @@ export default function BiltyPage() {
     [items]
   );
 
+  const openCreate = () => {
+    setForm({
+      ...emptyForm,
+      transporter: letterhead?.name || user?.company || "",
+      issueDate: new Date().toISOString().slice(0, 10),
+    });
+    setStep(1);
+    setShowMore(false);
+    setEwayHint("Optional — enter 12 digits and Fetch to demo-fill fields.");
+    setModalOpen(true);
+  };
+
+  const closeCreate = () => {
+    setModalOpen(false);
+    setStep(1);
+  };
+
   const fetchEway = () => {
     const ewb = form.eway.replace(/\D/g, "").slice(0, 12);
     if (ewb.length !== 12) {
@@ -128,19 +205,38 @@ export default function BiltyPage() {
       truck: prev.truck || "MH-04-AB-2291",
       transporter: prev.transporter || letterhead?.name || "Hired fleet",
     }));
-    setEwayHint(`Mock fill loaded for EWB ${ewb}. Edit any field before save.`);
+    setEwayHint(`Demo fill loaded for EWB ${ewb}. Edit before save.`);
   };
+
+  const canNextStep1 = Boolean(
+    form.consignor.trim() &&
+    form.consignee.trim() &&
+    form.origin.trim() &&
+    form.destination.trim()
+  );
+  const canCreateLr = Boolean(canNextStep1 && form.issueDate && form.goodsDesc.trim() && form.packages.trim() && form.freight !== "");
 
   const onSave = () => {
     if (!form.consignor.trim() || !form.consignee.trim()) return;
-    const n = items.length + 1;
+    const configuredNext = Number(localStorage.getItem("transweb-lr-next"));
+    const latestNumber = items.reduce(
+      (highest, item) => Math.max(highest, Number(item.lrNumber.match(/\d+/)?.[0]) || 0),
+      24080,
+    );
+    const n = Number.isInteger(configuredNext) && configuredNext > 0 ? configuredNext : latestNumber + 1;
+    localStorage.setItem("transweb-lr-next", String(n + 1));
     const bilty: Bilty = {
       id: `b-${Date.now()}`,
-      lrNumber: `LR-${24080 + n}`,
+      lrNumber: `LR-${n}`,
       tripRef: form.tripRef.trim(),
       issueDate: form.issueDate,
       consignor: form.consignor.trim(),
       consignee: form.consignee.trim(),
+      consignorAddress: form.consignorAddress.trim(),
+      consignorGstin: form.consignorGstin.trim().toUpperCase(),
+      consigneeAddress: form.consigneeAddress.trim(),
+      consigneeGstin: form.consigneeGstin.trim().toUpperCase(),
+      billingParty: form.billingParty.trim(),
       origin: form.origin.trim(),
       destination: form.destination.trim(),
       truck: form.truck.trim(),
@@ -149,6 +245,8 @@ export default function BiltyPage() {
       packages: form.packages.trim(),
       weight: form.weight.trim(),
       freight: Number(form.freight || 0),
+      otherCharges: Number(form.otherCharges || 0),
+      declaredValue: Number(form.declaredValue || 0),
       advance: Number(form.advance || 0),
       paidBy: form.paidBy,
       driver: form.driver.trim(),
@@ -159,10 +257,21 @@ export default function BiltyPage() {
       status: "Open",
     };
     persist([bilty, ...items]);
-    setModalOpen(false);
+    closeCreate();
     setForm(emptyForm);
     setViewing(bilty);
   };
+
+  const shareMessage = viewing
+    ? `Lorry Receipt ${viewing.lrNumber}\n${viewing.consignor} to ${viewing.consignee}\n${viewing.origin} to ${viewing.destination}\nVehicle: ${viewing.truck || "To be assigned"}\nFreight: ${formatInr(viewing.freight)}\nPlease see the attached receipt PDF.`
+    : "";
+  const shareOnWhatsApp = () => {
+    if (!viewing) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`, "_blank", "noopener,noreferrer");
+  };
+  const emailShareHref = viewing
+    ? `mailto:?subject=${encodeURIComponent(`Lorry Receipt ${viewing.lrNumber}`)}&body=${encodeURIComponent(shareMessage)}`
+    : "mailto:";
 
   const onExportCsv = () => {
     const header = [
@@ -205,86 +314,77 @@ export default function BiltyPage() {
   const field = (
     label: string,
     key: keyof typeof emptyForm,
-    opts?: {
-      full?: boolean;
-      type?: string;
-      placeholder?: string;
-      required?: boolean;
-      hint?: string;
-    }
-  ) => (
-    <label className={opts?.full ? "sm:col-span-2" : ""}>
-      <span className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted">
-        <span>{label}</span>
-        {opts?.required && <em className="not-italic text-accent">Required</em>}
-        {opts?.hint && <em className="not-italic text-muted">{opts.hint}</em>}
-      </span>
-      {key === "remarks" ? (
-        <textarea
-          value={form[key]}
-          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-          placeholder={opts?.placeholder}
-          className="min-h-[88px] w-full rounded-2xl border border-line bg-panel-soft px-3 py-2.5 text-sm font-semibold outline-none ring-accent/25 focus:bg-panel focus:ring-4"
-        />
-      ) : key === "paidBy" ? (
-        <select
-          value={form.paidBy}
-          onChange={(e) => setForm({ ...form, paidBy: e.target.value })}
-          className="h-11 w-full rounded-2xl border border-line bg-panel-soft px-3 text-sm font-semibold outline-none ring-accent/25 focus:bg-panel focus:ring-4"
-        >
-          {PAYMENT_TERMS.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          type={opts?.type || "text"}
-          value={form[key]}
-          onChange={(e) => {
-            let v = e.target.value;
-            if (key === "eway") v = v.replace(/\D/g, "").slice(0, 12);
-            if (key === "driverPhone") v = v.replace(/\D/g, "").slice(0, 10);
-            if (key === "freight" || key === "advance")
-              v = v.replace(/[^0-9.]/g, "");
-            setForm({ ...form, [key]: v });
-          }}
-          placeholder={opts?.placeholder}
-          className="h-11 w-full rounded-2xl border border-line bg-panel-soft px-3 text-sm font-semibold outline-none ring-accent/25 focus:bg-panel focus:ring-4"
-        />
-      )}
-    </label>
-  );
+    opts?: { full?: boolean; type?: string; placeholder?: string; required?: boolean; hint?: string }
+  ) => {
+    const suggestions = [...new Set(lrSuggestions[key] || [])].filter(Boolean);
+    const matching = suggestions.filter((item) => !form[key] || item.toLowerCase().includes(String(form[key]).toLowerCase())).slice(0, 6);
+    const expanded = activeSuggestion === key && suggestions.length > 0;
+    return (
+      <label className={`lr-field ${opts?.full ? "sm:col-span-2" : ""}`}>
+        <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-ink">
+          <span>{label}{opts?.required && <i className="ml-1 not-italic text-accent-dark">*</i>}</span>
+          {opts?.hint && <em className="not-italic text-muted">{opts.hint}</em>}
+        </span>
+        {key === "remarks" ? (
+          <textarea value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} placeholder={opts?.placeholder} className="lr-control min-h-[96px] w-full rounded-xl border border-line bg-panel-soft px-3.5 py-3 text-sm font-medium outline-none ring-accent/25 focus:bg-panel focus:ring-4" />
+        ) : key === "paidBy" ? (
+          <select value={form.paidBy} onChange={(e) => setForm({ ...form, paidBy: e.target.value })} className="lr-control h-12 w-full rounded-xl border border-line bg-panel-soft px-3.5 text-sm font-medium outline-none ring-accent/25 focus:bg-panel focus:ring-4">
+            {PAYMENT_TERMS.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        ) : (
+          <div className="relative">
+            <input
+              type={opts?.type || "text"}
+              value={form[key]}
+              onChange={(e) => {
+                let v = e.target.value;
+                if (key === "eway") v = v.replace(/\D/g, "").slice(0, 12);
+                if (key === "driverPhone") v = v.replace(/\D/g, "").slice(0, 10);
+                if (["freight", "advance", "otherCharges", "declaredValue"].includes(key)) v = v.replace(/[^0-9.]/g, "");
+                if (key === "consignorGstin" || key === "consigneeGstin") v = v.toUpperCase().slice(0, 15);
+                setForm({ ...form, [key]: v });
+              }}
+              required={opts?.required}
+              placeholder={opts?.placeholder}
+              autoComplete="off"
+              role={suggestions.length ? "combobox" : undefined}
+              aria-expanded={suggestions.length ? expanded : undefined}
+              aria-controls={suggestions.length ? `lr-${key}-suggestions` : undefined}
+              onFocus={() => suggestions.length && setActiveSuggestion(key)}
+              onBlur={() => window.setTimeout(() => setActiveSuggestion((active) => active === key ? null : active), 120)}
+              className={`lr-control h-12 w-full rounded-xl border border-line bg-panel-soft px-3.5 text-sm font-medium outline-none ring-accent/25 focus:bg-panel focus:ring-4 ${suggestions.length ? "pr-10" : ""}`}
+            />
+            {suggestions.length > 0 && <button type="button" tabIndex={-1} aria-label={`Show ${label.toLowerCase()} suggestions`} onMouseDown={(event) => event.preventDefault()} onClick={() => setActiveSuggestion((active) => active === key ? null : key)} className="absolute inset-y-0 right-2 grid w-8 place-items-center rounded-lg text-muted transition hover:bg-accent-soft hover:text-accent-dark"><ChevronDown size={16} /></button>}
+            {expanded && <div id={`lr-${key}-suggestions`} role="listbox" className="lr-suggestion-menu absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-xl border border-line bg-panel p-1.5 shadow-lift">
+              <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">{matching.length ? "Saved suggestions" : "No saved match"}</div>
+              {matching.map((item) => <button key={item} type="button" role="option" aria-selected={form[key] === item} onMouseDown={(event) => event.preventDefault()} onClick={() => { setForm((current) => ({ ...current, [key]: item })); setActiveSuggestion(null); }} className="block w-full rounded-lg px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-accent-soft">{item}</button>)}
+              <div className="border-t border-line px-2.5 py-2 text-[11px] text-muted">Type to add a new value.</div>
+            </div>}
+          </div>
+        )}
+      </label>
+    );
+  };
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="kicker">Documents</div>
-          <h1 className="display-title mt-2 text-3xl">LR / Bilty</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted">
-            Full lorry receipt with parties, route, goods, freight, e-way and
-            print-ready company letterhead.
+          <h1 className="display-title mt-2 text-3xl">All LRs</h1>
+          <p className="mt-2 max-w-xl text-sm text-muted">
+            Create a lorry receipt in 3 steps, then print or track the truck.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/desk/letterhead">
-            <Button variant="outline" size="sm">
-              Company letterhead
-            </Button>
-          </Link>
-          <Button variant="accent" onClick={() => setModalOpen(true)}>
-            <Plus size={17} /> New bilty
-          </Button>
-        </div>
+        <Button variant="accent" onClick={openCreate}>
+          <Plus size={17} /> New LR
+        </Button>
       </div>
 
       {letterhead && (
         <div className="flex flex-wrap items-center gap-3 rounded-[22px] border border-line bg-panel px-4 py-3 shadow-soft">
           {letterhead.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+                  <img
               src={letterhead.logoUrl}
               alt=""
               className="h-11 w-11 rounded-xl border border-line object-contain"
@@ -299,16 +399,14 @@ export default function BiltyPage() {
               {letterhead.name || user?.company || "Your company"}
             </div>
             <div className="truncate text-xs text-muted">
-              Full name:{" "}
-              <span className="font-bold text-ink">
-                {letterhead.contactName || user?.name || "—"}
-              </span>
-              {" · "}
-              Printed on every downloaded LR · GSTIN {letterhead.gstin || "—"}
+              Prints on every LR download · GSTIN {letterhead.gstin || "—"}
             </div>
           </div>
-          <Link href="/desk/letterhead" className="text-xs font-bold text-accent hover:underline">
-            Edit logo & name
+          <Link
+            href="/desk/letterhead"
+            className="text-xs font-bold text-accent hover:underline"
+          >
+            Edit letterhead
           </Link>
         </div>
       )}
@@ -322,7 +420,7 @@ export default function BiltyPage() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search LR, consignor, truck, e-way…"
+            placeholder="Search LR, party, truck…"
             className="h-11 w-full rounded-full border border-line bg-panel-soft pl-10 pr-4 text-sm outline-none ring-accent/20 focus:bg-panel focus:ring-4"
           />
         </div>
@@ -338,7 +436,7 @@ export default function BiltyPage() {
           ))}
         </select>
         <Button variant="outline" size="sm" onClick={onExportCsv}>
-          <Download size={15} /> Export CSV
+          <Download size={15} /> Export
         </Button>
         <span className="rounded-full bg-panel-soft px-3 py-2 text-sm font-bold text-muted">
           {rows.length} LR{rows.length === 1 ? "" : "s"}
@@ -361,46 +459,79 @@ export default function BiltyPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((b) => (
-                <tr key={b.id} className="border-t border-line/80 hover:bg-panel-soft/70">
-                  <td className="px-4 py-3.5 font-extrabold text-navy">{b.lrNumber}</td>
-                  <td className="px-4 py-3.5">
-                    <div className="font-bold">{b.consignor}</div>
-                    <div className="text-xs text-muted">{b.consignee}</div>
-                  </td>
-                  <td className="px-4 py-3.5 font-semibold">
-                    {b.origin || "—"} → {b.destination || "—"}
-                  </td>
-                  <td className="px-4 py-3.5 font-semibold">{b.truck || "—"}</td>
-                  <td className="px-4 py-3.5">{b.issueDate}</td>
-                  <td className="px-4 py-3.5 font-extrabold">{formatInr(b.freight)}</td>
-                  <td className="px-4 py-3.5">
-                    <StatusPill value={b.status} />
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-bold hover:bg-panel-soft"
-                        onClick={() => setViewing(b)}
-                      >
-                        <Eye size={13} /> View
-                      </button>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-white"
-                        onClick={() => {
-                          setCopy("Default");
-                          setViewing(b);
-                          setTimeout(() => window.print(), 250);
-                        }}
-                      >
-                        <Printer size={13} /> Download
-                      </button>
-                    </div>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-16 text-center">
+                    <p className="text-sm font-semibold text-muted">
+                      No LRs yet. Create your first lorry receipt.
+                    </p>
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      className="mt-3"
+                      onClick={openCreate}
+                    >
+                      <Plus size={15} /> New LR
+                    </Button>
                   </td>
                 </tr>
-              ))}
+              ) : (
+                rows.map((b) => (
+                  <tr
+                    key={b.id}
+                    className="border-t border-line/80 hover:bg-panel-soft/70"
+                  >
+                    <td className="px-4 py-3.5 font-extrabold text-navy">
+                      {b.lrNumber}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="font-bold">{b.consignor}</div>
+                      <div className="text-xs text-muted">{b.consignee}</div>
+                    </td>
+                    <td className="px-4 py-3.5 font-semibold">
+                      {b.origin || "—"} → {b.destination || "—"}
+                    </td>
+                    <td className="px-4 py-3.5 font-semibold">
+                      {b.truck || "—"}
+                    </td>
+                    <td className="px-4 py-3.5">{b.issueDate}</td>
+                    <td className="px-4 py-3.5 font-extrabold">
+                      {formatInr(b.freight)}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <StatusPill value={b.status} />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-bold hover:bg-panel-soft"
+                          onClick={() => setViewing(b)}
+                        >
+                          <Eye size={13} /> View
+                        </button>
+                        <Link
+                          href={`/desk/tracking?bilty=${b.id}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs font-bold hover:bg-panel-soft"
+                        >
+                          <MapPin size={13} /> Track
+                        </Link>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-white"
+                          onClick={() => {
+                            setCopy("Default");
+                            setViewing(b);
+                            setTimeout(() => window.print(), 250);
+                          }}
+                        >
+                          <Printer size={13} /> Download
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -408,54 +539,146 @@ export default function BiltyPage() {
 
       <AnimatePresence>
         {modalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
+          <div className="lr-create-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
             <motion.button
               type="button"
-              aria-label="Close"
-              className="absolute inset-0 bg-[#0f1a2b]/45 backdrop-blur-sm"
+              aria-label="Close lorry receipt form"
+              className="absolute inset-0"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setModalOpen(false)}
+              onClick={closeCreate}
             />
             <motion.div
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 18, scale: 0.985 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              className="relative z-10 flex w-full max-w-4xl flex-col overflow-hidden rounded-[28px] border border-line bg-panel shadow-lift"
-              style={{ maxHeight: "min(90vh, 880px)" }}
+              exit={{ opacity: 0, y: 12, scale: 0.99 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="lr-dialog-title"
+              className="lr-create-dialog relative z-10 flex w-full max-w-[900px] flex-col overflow-hidden rounded-[24px] border border-line bg-panel shadow-lift"
+              style={{ maxHeight: "min(90vh, 800px)" }}
             >
               <div className="flex shrink-0 items-start justify-between border-b border-line px-5 py-4">
                 <div>
-                  <div className="kicker">Lorry receipt</div>
-                  <h2 className="font-display text-2xl font-bold text-navy">
-                    Create Bilty / LR
+                  <div className="lr-dialog-kicker">NEW CONSIGNMENT</div>
+                  <h2 id="lr-dialog-title" className="mt-1 font-display text-2xl font-bold tracking-tight text-navy">
+                    Create a lorry receipt
                   </h2>
                   <p className="text-sm text-muted">
-                    Parties, route, goods, freight · company logo prints on download
+                    Step {step} of 3 · {STEPS[step - 1].label}
                   </p>
                 </div>
                 <button
                   type="button"
-                  className="grid h-9 w-9 place-items-center rounded-full border border-line"
-                  onClick={() => setModalOpen(false)}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line text-muted transition hover:bg-panel-soft hover:text-navy"
+                  onClick={closeCreate}
+                  aria-label="Close form"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <div className="desk-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-5 pb-6">
-                <section className="rounded-2xl border border-line bg-panel-soft/60 p-4">
-                  <div className="mb-3 font-extrabold text-navy">1. LR header</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {field("LR date", "issueDate", { type: "date" })}
-                    {field("Trip ref", "tripRef", {
-                      placeholder: "TR-1021",
-                      hint: "Optional",
-                    })}
-                    <div className="sm:col-span-2">
+              <div className="lr-stepbar shrink-0 border-b border-line px-5 py-4 sm:px-7">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {STEPS.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      disabled={s.id > step}
+                      onClick={() => { if (s.id <= step) setStep(s.id); }}
+                      className={cn(
+                        "lr-step-button",
+                        step === s.id
+                          ? "is-current"
+                          : step > s.id
+                            ? "is-complete"
+                            : "is-upcoming"
+                      )}
+                    >
+                      <span className="lr-step-number">{step > s.id ? "✓" : s.id}</span>
+                      <span className="lr-step-copy"><b>{s.label}</b><small>{s.hint}</small></span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lr-form-area desk-scroll min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+                <div className="lr-form-intro">
+                  <span>STEP 0{step}</span>
+                  <h3>{STEPS[step - 1].title}</h3>
+                  <p>{STEPS[step - 1].hint}</p>
+                </div>
+                {step === 1 && (
+                  <div className="space-y-4">
+                    <div className="lr-fields grid gap-4 sm:grid-cols-2">
+                      {field("Consignor", "consignor", {
+                        required: true,
+                        placeholder: "Sender / party name",
+                      })}
+                      {field("Consignee", "consignee", {
+                        required: true,
+                        placeholder: "Receiver / party name",
+                      })}
+                      {field("From", "origin", { placeholder: "Loading city", required: true })}
+                      {field("To", "destination", {
+                        placeholder: "Delivery city",
+                        required: true,
+                      })}
+                      {field("LR date", "issueDate", { type: "date", required: true })}
+                    </div>
+                    {!canNextStep1 && <p className="lr-help-note text-xs leading-5">To continue, add the consignor, consignee, origin and destination. Vehicle details come next.</p>}
+                    <button
+                      type="button"
+                      onClick={() => setShowMore((v) => !v)}
+                      className="text-xs font-bold text-accent hover:underline"
+                    >
+                      {showMore ? "Hide extra shipment details" : "Add addresses, tax & billing details"}
+                    </button>
+                    {showMore && (
+                      <div className="lr-fields grid gap-4 sm:grid-cols-2">
+                        {field("Trip ref", "tripRef", {
+                          placeholder: "TR-1021",
+                          hint: "Optional",
+                        })}
+                        {field("Transporter", "transporter", {
+                          placeholder:
+                            letterhead?.name || "Company / hired fleet",
+                        })}
+                        {field("Consignor address", "consignorAddress", { full: true, placeholder: "Street, area, city and PIN code" })}
+                        {field("Consignor GSTIN", "consignorGstin", { placeholder: "15-character GSTIN", hint: "Optional" })}
+                        {field("Consignee address", "consigneeAddress", { full: true, placeholder: "Street, area, city and PIN code" })}
+                        {field("Consignee GSTIN", "consigneeGstin", { placeholder: "15-character GSTIN", hint: "Optional" })}
+                        {field("Billing party", "billingParty", { placeholder: "Defaults to consignor or consignee", hint: "Optional" })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="space-y-4">
+                    <div className="lr-fields grid gap-4 sm:grid-cols-2">
+                      {field("Truck number", "truck", {
+                        placeholder: "MH-04-AB-2291",
+                      })}
+                      {field("Driver name", "driver")}
+                      {field("Driver mobile", "driverPhone", {
+                        placeholder: "9876543210",
+                        hint: "10 digits",
+                      })}
+                      {field("Packages", "packages", { placeholder: "e.g. 800 cartons", required: true })}
+                      {field("Weight", "weight", {
+                        placeholder: "20000 KGS",
+                      })}
+                      {field("Product / material", "goodsDesc", {
+                        full: true,
+                        placeholder: "Goods description",
+                        required: true,
+                      })}
+                    </div>
+                    <div>
                       <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">
-                        E-way bill · 12 digits
+                        E-way bill · optional
                       </span>
                       <div className="flex flex-wrap gap-2">
                         <input
@@ -466,8 +689,8 @@ export default function BiltyPage() {
                               eway: e.target.value.replace(/\D/g, "").slice(0, 12),
                             })
                           }
-                          placeholder="Enter 12-digit EWB"
-                          className="h-11 min-w-[200px] flex-1 rounded-2xl border border-line bg-panel px-3 text-sm font-semibold outline-none ring-accent/25 focus:ring-4"
+                          placeholder="12-digit EWB"
+                          className="h-11 min-w-[200px] flex-1 rounded-2xl border border-line bg-panel-soft px-3 text-sm font-semibold outline-none ring-accent/25 focus:ring-4"
                         />
                         <Button
                           type="button"
@@ -481,76 +704,73 @@ export default function BiltyPage() {
                       <p className="mt-2 text-xs text-muted">{ewayHint}</p>
                     </div>
                   </div>
-                </section>
+                )}
 
-                <section className="rounded-2xl border border-line bg-panel-soft/60 p-4">
-                  <div className="mb-3 font-extrabold text-navy">2. Parties</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {field("Consignor", "consignor", {
-                      required: true,
-                      placeholder: "AXIA PLASTICS",
-                    })}
-                    {field("Consignee", "consignee", {
-                      required: true,
-                      placeholder: "MEHTA FLEX LLP",
-                    })}
+                {step === 3 && (
+                  <div className="space-y-4">
+                    <div className="lr-fields grid gap-4 sm:grid-cols-2">
+                      {field("Freight (₹)", "freight", { placeholder: "Enter freight amount (enter 0 for FOC)", required: true, type: "number" })}
+                      {field("Other charges (₹)", "otherCharges", { placeholder: "0", hint: "Optional" })}
+                      {field("Advance (₹)", "advance", { placeholder: "0" })}
+                      {field("Declared goods value (₹)", "declaredValue", { placeholder: "Optional", hint: "Optional" })}
+                      {field("Payment status", "paidBy")}
+                      {field("Invoice ref", "invoiceRef", {
+                        placeholder: "Optional",
+                        hint: "Optional",
+                      })}
+                      {field("Remarks", "remarks", {
+                        full: true,
+                        placeholder: "Delivery notes, insurance…",
+                      })}
+                    </div>
+                    <div className="lr-review-card rounded-2xl border border-line bg-panel-soft px-4 py-3 text-sm">
+                      <div className="font-extrabold text-navy">Receipt summary</div>
+                      <div className="mt-1 text-muted">
+                        {form.consignor || "—"} → {form.consignee || "—"}
+                      </div>
+                      <div className="text-muted">
+                        {form.origin || "—"} → {form.destination || "—"} ·{" "}
+                        {form.truck || "No truck"}
+                      </div>
+                      <div className="mt-1 font-bold text-ink">
+                        Freight {formatInr(Number(form.freight || 0))} · Total {formatInr(Number(form.freight || 0) + Number(form.otherCharges || 0))} · Balance {formatInr(Math.max(0, Number(form.freight || 0) + Number(form.otherCharges || 0) - Number(form.advance || 0)))}
+                      </div>
+                    </div>
+                    {!canCreateLr && <p className="lr-help-note text-xs leading-5">Add the sender, receiver, route, goods, package count and freight to create this receipt.</p>}
                   </div>
-                </section>
-
-                <section className="rounded-2xl border border-line bg-panel-soft/60 p-4">
-                  <div className="mb-3 font-extrabold text-navy">3. Movement</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {field("From", "origin", { placeholder: "Bhiwandi" })}
-                    {field("To", "destination", { placeholder: "Daman" })}
-                    {field("Truck number", "truck", { placeholder: "MH-04-AB-2291" })}
-                    {field("Transporter", "transporter", {
-                      placeholder: letterhead?.name || "Company / hired fleet",
-                    })}
-                    {field("Driver name", "driver")}
-                    {field("Driver mobile", "driverPhone", {
-                      placeholder: "9876543210",
-                      hint: "10 digits",
-                    })}
-                  </div>
-                </section>
-
-                <section className="rounded-2xl border border-line bg-panel-soft/60 p-4">
-                  <div className="mb-3 font-extrabold text-navy">4. Goods & freight</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {field("Product / material", "goodsDesc", {
-                      full: true,
-                      placeholder: "Goods description / invoice ref",
-                    })}
-                    {field("Packages / articles", "packages", { placeholder: "800" })}
-                    {field("Weight", "weight", { placeholder: "20000 KGS" })}
-                    {field("Freight (₹)", "freight", { placeholder: "0" })}
-                    {field("Advance (₹)", "advance", { placeholder: "0" })}
-                    {field("Payment status", "paidBy")}
-                    {field("Invoice ref", "invoiceRef", { placeholder: "INV-8821" })}
-                    {field("Other remarks", "remarks", {
-                      full: true,
-                      placeholder: "Delivery type, insurance, special instructions",
-                    })}
-                  </div>
-                </section>
+                )}
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-panel px-5 py-4 shadow-[0_-8px_24px_rgba(16,28,46,0.06)]">
-                <div className="text-sm text-muted">
-                  <b className="text-navy">₹1</b> platform fee note · freight on party ledger
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={() => setModalOpen(false)}>
-                    Cancel
-                  </Button>
+              <div className="lr-dialog-footer flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-panel px-5 py-4 sm:px-7">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (step === 1) closeCreate();
+                    else setStep((s) => s - 1);
+                  }}
+                >
+                  <ChevronLeft size={16} />
+                  {step === 1 ? "Cancel" : "Back"}
+                </Button>
+                {step < 3 ? (
                   <Button
                     variant="accent"
-                    onClick={onSave}
-                    disabled={!form.consignor.trim() || !form.consignee.trim()}
+                    className="lr-next-button"
+                    disabled={step === 1 && !canNextStep1}
+                    onClick={() => setStep((s) => s + 1)}
                   >
-                    <FileText size={16} /> Save bilty
+                    {step === 1 ? "Continue to vehicle" : "Continue to freight"} <ChevronRight size={16} />
                   </Button>
-                </div>
+                ) : (
+                  <Button
+                    variant="accent"
+                    className="lr-next-button"
+                    onClick={onSave}
+                    disabled={!canCreateLr}
+                  >
+                    <FileText size={16} /> Create lorry receipt
+                  </Button>
+                )}
               </div>
             </motion.div>
           </div>
@@ -572,7 +792,7 @@ export default function BiltyPage() {
                     Lorry Receipt · {viewing.lrNumber}
                   </h2>
                   <p className="text-sm text-muted">
-                    Choose copy type, then Print / Save PDF — shows your company logo & name.
+                    Pick a copy, then Print / Save PDF.
                   </p>
                 </div>
                 <button
@@ -613,18 +833,36 @@ export default function BiltyPage() {
                 <LrPaper bilty={viewing} letterhead={letterhead} copy={copy} />
               </div>
 
-              <div className="no-print flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4">
+              <div className="no-print flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={shareOnWhatsApp}><MessageCircle size={15} /> WhatsApp</Button>
+                  <a className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-ink transition hover:bg-panel-soft" href={emailShareHref}><Mail size={15} /> Email</a>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="outline" onClick={() => setViewing(null)}>
                   Close
                 </Button>
                 <Button variant="accent" onClick={() => window.print()}>
                   <Printer size={16} /> Print / Save PDF
                 </Button>
+                </div>
               </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function BiltyPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-sm font-semibold text-muted">Loading LRs…</div>
+      }
+    >
+      <BiltyContent />
+    </Suspense>
   );
 }

@@ -1,14 +1,36 @@
-"use client";
 
 import { Button } from "@/components/ui/Button";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { marketingPlans } from "@/lib/content";
 import { Check } from "lucide-react";
 import { useState } from "react";
+import { readBilties } from "@/lib/company";
+
+function nextLrSequence() {
+  const saved = Number(localStorage.getItem("transweb-lr-next"));
+  if (Number.isInteger(saved) && saved > 0) return String(saved);
+  const latest = readBilties().reduce((max, lr) => Math.max(max, Number(lr.lrNumber.match(/\d+/)?.[0]) || 0), 24080);
+  return String(latest + 1);
+}
 
 export default function SettingsPage() {
   const { preference, setPreference } = useTheme();
   const [plan, setPlan] = useState("growth");
+  const [activePlan, setActivePlan] = useState("growth");
+  const [planNotice, setPlanNotice] = useState("");
+  const [lrSequence, setLrSequence] = useState(nextLrSequence);
+  const [invoiceSequence, setInvoiceSequence] = useState(() => localStorage.getItem("transweb-invoice-next") || "902");
+  const [sequenceNotice, setSequenceNotice] = useState("");
+
+  const saveSequences = () => {
+    if (!/^\d{1,12}$/.test(lrSequence) || !/^\d{1,12}$/.test(invoiceSequence) || Number(lrSequence) < 1 || Number(invoiceSequence) < 1) {
+      setSequenceNotice("Enter a whole number greater than zero for each sequence.");
+      return;
+    }
+    localStorage.setItem("transweb-lr-next", String(Number(lrSequence)));
+    localStorage.setItem("transweb-invoice-next", String(Number(invoiceSequence)));
+    setSequenceNotice("Document sequences saved for this browser workspace.");
+  };
 
   return (
     <div className="space-y-6">
@@ -21,6 +43,31 @@ export default function SettingsPage() {
           Company profile, theme and month plan for this demo desk.
         </p>
       </div>
+
+      <section className="rounded-[28px] border border-line bg-panel p-6 shadow-soft">
+        <h2 className="font-display text-xl font-bold text-navy">Document numbers</h2>
+        <p className="mt-1 text-sm text-muted">Choose the next number used when a new LR or invoice is created.</p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-ink">Next LR number</span>
+            <div className="flex h-11 overflow-hidden rounded-xl border border-line bg-panel-soft focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10">
+              <span className="grid place-items-center border-r border-line px-3 text-xs font-bold text-muted">LR-</span>
+              <input type="number" min="1" value={lrSequence} onChange={(event) => setLrSequence(event.target.value)} className="min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold text-ink outline-none" />
+            </div>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-ink">Next invoice number</span>
+            <div className="flex h-11 overflow-hidden rounded-xl border border-line bg-panel-soft focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10">
+              <span className="grid place-items-center border-r border-line px-3 text-xs font-bold text-muted">INV-</span>
+              <input type="number" min="1" value={invoiceSequence} onChange={(event) => setInvoiceSequence(event.target.value)} className="min-w-0 flex-1 bg-transparent px-3 text-sm font-semibold text-ink outline-none" />
+            </div>
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button variant="accent" onClick={saveSequences}>Save numbering</Button>
+          {sequenceNotice && <span role="status" className="text-xs font-semibold text-good">{sequenceNotice}</span>}
+        </div>
+      </section>
 
       <section className="rounded-[28px] border border-line bg-panel p-6 shadow-soft">
         <h2 className="font-display text-xl font-bold text-navy">Appearance</h2>
@@ -44,20 +91,20 @@ export default function SettingsPage() {
 
       <section className="rounded-[28px] border border-line bg-panel p-6 shadow-soft">
         <h2 className="font-display text-xl font-bold text-navy">Active plan</h2>
-        <p className="mt-1 text-sm text-muted">Demo checkout — no real payment in this UI build.</p>
+        <p className="mt-1 text-sm text-muted">Choose a plan to preview it. This demo saves your selection in this session only.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {marketingPlans.map((p) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => setPlan(p.id)}
+              onClick={() => { setPlan(p.id); setPlanNotice(""); }}
               className={`rounded-[24px] border p-5 text-left transition ${
                 plan === p.id
                   ? "border-accent ring-2 ring-accent/20"
                   : "border-line hover:border-navy/20"
               }`}
             >
-              <div className="text-sm font-bold text-muted">{p.label}</div>
+              <div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-muted">{p.label}</span>{activePlan === p.id && <span className="rounded-full bg-good/10 px-2 py-1 text-[10px] font-bold text-good">Current plan</span>}</div>
               <div className="mt-1 font-display text-3xl font-extrabold text-navy">
                 ₹{p.price.toLocaleString("en-IN")}
               </div>
@@ -73,7 +120,10 @@ export default function SettingsPage() {
           ))}
         </div>
         <div className="mt-5">
-          <Button variant="accent">Activate selected plan</Button>
+          <Button variant="accent" disabled={plan === activePlan} onClick={() => { setActivePlan(plan); setPlanNotice("Plan updated for this demo session."); }}>
+            {plan === activePlan ? "Current plan selected" : "Select this plan"}
+          </Button>
+          {planNotice && <span role="status" className="ml-3 text-sm font-semibold text-good">{planNotice}</span>}
         </div>
       </section>
     </div>

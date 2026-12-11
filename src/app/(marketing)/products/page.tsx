@@ -1,10 +1,9 @@
-"use client";
 
 import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
 import { products } from "@/lib/content";
 import { Check } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 
 export default function ProductsPage() {
   const product = products[0];

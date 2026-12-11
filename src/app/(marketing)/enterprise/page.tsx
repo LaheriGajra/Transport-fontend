@@ -1,9 +1,8 @@
-"use client";
 
 import { Button } from "@/components/ui/Button";
 import { Reveal } from "@/components/ui/Reveal";
 import { marketingCerts } from "@/lib/content";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 
 export default function EnterprisePage() {
   return (

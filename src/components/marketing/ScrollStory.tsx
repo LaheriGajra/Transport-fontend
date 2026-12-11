@@ -1,4 +1,3 @@
-"use client";
 
 import { storySteps } from "@/lib/content";
 import { cn } from "@/lib/cn";
@@ -9,7 +8,7 @@ import { useRef } from "react";
 const icons = [FileText, Truck, MapPin, Receipt];
 const tones = [
   "from-[#122033] to-[#2a4060]",
-  "from-[#9b1c2e] to-[#e11d38]",
+  "from-[#1d4ed8] to-[#3b82f6]",
   "from-[#0f4c81] to-[#2563eb]",
   "from-[#0b6b56] to-[#0f8f74]",
 ];

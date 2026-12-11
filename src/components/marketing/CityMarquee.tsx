@@ -1,4 +1,3 @@
-"use client";
 
 const cities = [
   "Mumbai",
@@ -23,7 +22,7 @@ export function CityMarquee() {
         {row.map((city, i) => (
           <span
             key={`${city}-${i}`}
-            className="inline-flex items-center gap-10 text-sm font-bold tracking-wide text-[#4a5d76]"
+            className="inline-flex items-center gap-10 text-sm font-semibold tracking-wide text-muted"
           >
             {city}
             <span className="h-1.5 w-1.5 rounded-full bg-accent/80" />

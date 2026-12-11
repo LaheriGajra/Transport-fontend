@@ -1,10 +1,9 @@
-"use client";
 
 import { Button } from "@/components/ui/Button";
 import { Reveal, Stagger, StaggerItem } from "@/components/ui/Reveal";
 import { marketingPlans } from "@/lib/content";
 import { Check } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/Link";
 
 export default function PlansPage() {
   return (

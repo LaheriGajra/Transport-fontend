@@ -1,33 +1,27 @@
-# TransWeb / TransportOS (Next.js)
+# TransportOS
 
-Premium Next.js redesign of the TransportOS transport desk — animated marketing site plus a fully sketched authenticated desk UI with demo data.
+TransportOS is a client-side React application for transport offices. It includes a marketing site and an interactive transport desk for lorry receipts, billing, parties, fleet movement and tracking. Demo account and business data are stored in the browser; no API server or database is required.
 
 ## Stack
 
-- Next.js 15 (App Router)
-- TypeScript
+- React 19 and TypeScript
+- Vite
+- React Router
 - Tailwind CSS
-- Framer Motion
-- Lucide React
+- Framer Motion and Lucide
 
-## Run
+## Run locally
 
 ```bash
-cd D:\projects\transportos
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) (or the port Next.js prints if 3000 is busy).
+Open the local URL printed by Vite. Build the static site with `npm run build`, then serve the `dist` directory from any static host with SPA fallback enabled.
 
 ## Demo login
 
 - Email: `demo@onevision.in`
 - Password: `Demo@123`
 
-After sign-in you land on `/desk` (command center). All modules under Documents, Movement, Network, Accounts and Office use interactive demo records (search, create sheet, status pills).
-
-## Notes
-
-- This UI references functionality from the original React + Express starter; it does **not** call the Express/Prisma API.
-- Theme toggle (light / dark / system) lives in the desk header and Settings.
+All desk screens use local demo records. Authentication and records live in browser storage and are intended for demonstration, not production account security or shared data.

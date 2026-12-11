@@ -7,7 +7,7 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#f3f6fb_0%,#e8eef6_42%,#f7f9fc_100%)]">
+    <div className="min-h-screen bg-white">
       <MarketingHeader />
       <main>{children}</main>
       <MarketingFooter />

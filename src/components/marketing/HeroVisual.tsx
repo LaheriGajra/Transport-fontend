@@ -1,4 +1,3 @@
-"use client";
 
 import { useMounted } from "@/lib/use-mounted";
 import { motion, useReducedMotion } from "framer-motion";
@@ -80,7 +79,7 @@ export function HeroVisual() {
           <div className="rounded-xl bg-[#f4f7fb] p-2 text-[10px] font-bold text-[#405168]">
             Mumbai → Pune
           </div>
-          <div className="rounded-xl bg-[#ffe8ec] p-2 text-[10px] font-bold text-accent">
+          <div className="rounded-xl bg-[#eff6ff] p-2 text-[10px] font-bold text-accent">
             ₹18,400
           </div>
         </div>
@@ -120,7 +119,7 @@ function TruckSvg() {
   return (
     <svg viewBox="0 0 148 56" width="148" height="56" fill="none" className="drop-shadow-xl">
       <rect x="6" y="20" width="72" height="24" rx="4" fill="#122033" />
-      <rect x="78" y="12" width="46" height="32" rx="4" fill="#e11d38" />
+      <rect x="78" y="12" width="46" height="32" rx="4" fill="#2563eb" />
       <rect x="88" y="17" width="22" height="12" rx="2" fill="#f4f7fb" opacity="0.92" />
       <rect x="18" y="26" width="18" height="8" rx="1.5" fill="#2a4060" />
       <circle cx="28" cy="46" r="8" fill="#0d1726" />

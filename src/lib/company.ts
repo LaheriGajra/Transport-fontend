@@ -17,6 +17,11 @@ export type Bilty = {
   issueDate: string;
   consignor: string;
   consignee: string;
+  consignorAddress?: string;
+  consignorGstin?: string;
+  consigneeAddress?: string;
+  consigneeGstin?: string;
+  billingParty?: string;
   origin: string;
   destination: string;
   truck: string;
@@ -25,6 +30,8 @@ export type Bilty = {
   packages: string;
   weight: string;
   freight: number;
+  otherCharges?: number;
+  declaredValue?: number;
   advance: number;
   paidBy: string;
   driver: string;
