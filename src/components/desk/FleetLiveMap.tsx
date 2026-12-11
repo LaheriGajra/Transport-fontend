@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import type { Bilty } from "@/lib/company";
 import {
   biltiesToTrucks,
-  resolveFleetTrucks,
+  demoFleetTrucks,
   type LiveTruck,
 } from "@/lib/tracking";
 import { useMounted } from "@/lib/use-mounted";
@@ -12,6 +12,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { MapPin, Navigation, Radio, Truck } from "lucide-react";
 import Link from "@/components/ui/Link";
 import { useEffect, useMemo, useState } from "react";
+import { isDemoWorkspace } from "@/lib/workspace";
+import { Button } from "@/components/ui/Button";
 
 function pathToSvg(points: Array<{ x: number; y: number }>) {
   return points
@@ -95,8 +97,9 @@ function FleetMarker({
 export function FleetLiveMap({ bilties }: { bilties: Bilty[] }) {
   const mounted = useMounted();
   const reduce = useReducedMotion();
-  const trucks = useMemo(() => resolveFleetTrucks(bilties), [bilties]);
-  const usingDemo = useMemo(() => biltiesToTrucks(bilties).length === 0, [bilties]);
+  const actualTrucks = useMemo(() => biltiesToTrucks(bilties), [bilties]);
+  const usingDemo = actualTrucks.length === 0 && isDemoWorkspace();
+  const trucks = useMemo(() => actualTrucks.length ? actualTrucks : usingDemo ? demoFleetTrucks() : [], [actualTrucks, usingDemo]);
   const [selectedId, setSelectedId] = useState(trucks[0]?.id || "");
   const [progress, setProgress] = useState(0.28);
   const [tick, setTick] = useState(0);
@@ -122,6 +125,20 @@ export function FleetLiveMap({ bilties }: { bilties: Bilty[] }) {
 
   const selected = trucks.find((t) => t.id === selectedId) ?? trucks[0] ?? null;
   const liveCount = trucks.filter((t) => t.status === "Live").length;
+
+  if (trucks.length === 0) {
+    return (
+      <section className="overflow-hidden rounded-[28px] border border-line bg-panel shadow-soft">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+          <div><div className="kicker">Fleet pulse</div><h2 className="mt-1 font-display text-xl font-bold text-navy sm:text-2xl">Live truck locations</h2><p className="mt-1 text-sm text-muted">Your own shipment locations appear here once a vehicle is assigned to an LR.</p></div>
+          <span className="rounded-full border border-line bg-panel-soft px-3 py-1.5 text-xs font-bold text-muted">No active vehicles</span>
+        </div>
+        <div className="grid min-h-[270px] place-items-center bg-[radial-gradient(ellipse_at_center,#edf4ec_0%,#f8f7f1_65%,#fffefa_100%)] p-6 text-center">
+          <div className="max-w-sm"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-panel text-accent-dark shadow-soft"><Truck size={21} /></span><h3 className="mt-4 font-display text-lg font-bold text-navy">Your tracking board is ready</h3><p className="mt-1 text-sm leading-6 text-muted">Create a lorry receipt and add a truck to see your own movements here.</p><Link href="/desk/bilty?new=1" className="mt-4 inline-flex"><Button variant="accent"><Truck size={15} /> Create an LR</Button></Link></div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="overflow-hidden rounded-[28px] border border-line bg-panel shadow-soft">

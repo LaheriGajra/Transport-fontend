@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { cn } from "@/lib/cn";
 import { moduleConfigs, type ModuleKey } from "@/lib/modules";
+import { workspaceStorageKey } from "@/lib/workspace";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -105,11 +106,11 @@ export function ModulePage({ moduleKey }: { moduleKey: ModuleKey }) {
     const firstColumnIsId = /\b(id|no\.?|number|voucher|reference)\b/i.test(config.columns[0]);
     let cells = firstColumnIsId ? [`New ${config.singular}`, ...fields] : fields;
     if (moduleKey === "billing") {
-      const configured = Number(localStorage.getItem("transweb-invoice-next"));
+      const configured = Number(localStorage.getItem(workspaceStorageKey("transweb-invoice-next")));
       const latest = rows.reduce((max, row) => Math.max(max, Number(row.cells[0]?.match(/\d+/)?.[0]) || 0), 901);
       const invoiceNumber = Number.isInteger(configured) && configured > 0 ? configured : latest + 1;
       cells = [`INV-${invoiceNumber}`, ...fields];
-      localStorage.setItem("transweb-invoice-next", String(invoiceNumber + 1));
+      localStorage.setItem(workspaceStorageKey("transweb-invoice-next"), String(invoiceNumber + 1));
     }
     add(moduleKey, cells, "Open");
     setValues({});

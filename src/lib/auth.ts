@@ -117,6 +117,10 @@ export function validateRegistration(input: {
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) {
     errors.email = "Enter a valid work email address.";
+  } else if (input.email.trim().toLowerCase() === DEMO_EMAIL) {
+    errors.email = "This email is reserved for the sample workspace. Use your own email address.";
+  } else if (readUsers().some((user) => user.email.toLowerCase() === input.email.trim().toLowerCase())) {
+    errors.email = "An account already uses this email. Sign in instead.";
   }
   if (!/^[6-9]\d{9}$/.test(input.phone.replace(/\D/g, "").slice(-10))) {
     errors.phone = "Enter a valid 10-digit Indian mobile number.";

@@ -1,3 +1,6 @@
+import { DEMO_EMAIL, readSession } from "@/lib/auth";
+import { isDemoWorkspace, workspaceStorageKey } from "@/lib/workspace";
+
 export type Letterhead = {
   name: string;
   contactName: string;
@@ -47,18 +50,36 @@ export type LrCopy = "Default" | "Transporter" | "Consignor" | "Consignee" | "Dr
 const LH_KEY = "transportos-letterhead";
 const BILTY_KEY = "transportos-bilties";
 
-export const defaultLetterhead = (): Letterhead => ({
-  name: "One Vision Logistics",
-  contactName: "Priya Nair",
-  email: "ops@onevision.in",
-  phone: "022 4000 1200",
-  gstin: "27AAAAA0000A1Z5",
-  address: "12, Transport Hub, Andheri East, Mumbai 400069",
-  productName: "TransWeb",
-  letterheadNote:
-    "Subject to company terms of carriage. Goods accepted as per declarations.",
-  logoUrl: null,
-});
+export const defaultLetterhead = (): Letterhead => {
+  const session = readSession();
+  if (!session) {
+    return { name: "", contactName: "", email: "", phone: "", gstin: "", address: "", productName: "TransWeb", letterheadNote: "", logoUrl: null };
+  }
+  if (session.email.trim().toLowerCase() !== DEMO_EMAIL) {
+    return {
+      name: session.company,
+      contactName: session.name,
+      email: session.email,
+      phone: session.phone || "",
+      gstin: "",
+      address: "",
+      productName: "TransWeb",
+      letterheadNote: "",
+      logoUrl: session.logoUrl ?? null,
+    };
+  }
+  return {
+    name: "One Vision Logistics",
+    contactName: "Priya Nair",
+    email: "ops@onevision.in",
+    phone: "022 4000 1200",
+    gstin: "27AAAAA0000A1Z5",
+    address: "12, Transport Hub, Andheri East, Mumbai 400069",
+    productName: "TransWeb",
+    letterheadNote: "Subject to company terms of carriage. Goods accepted as per declarations.",
+    logoUrl: null,
+  };
+};
 
 /** Pull registered company + full name from logged-in user into letterhead. */
 export function syncLetterheadFromUser(user: {
@@ -138,7 +159,7 @@ export const seedBilties = (): Bilty[] => [
 export function readLetterhead(): Letterhead {
   if (typeof window === "undefined") return defaultLetterhead();
   try {
-    const raw = localStorage.getItem(LH_KEY);
+    const raw = localStorage.getItem(workspaceStorageKey(LH_KEY));
     if (!raw) return defaultLetterhead();
     return { ...defaultLetterhead(), ...JSON.parse(raw) };
   } catch {
@@ -147,22 +168,22 @@ export function readLetterhead(): Letterhead {
 }
 
 export function writeLetterhead(data: Letterhead) {
-  localStorage.setItem(LH_KEY, JSON.stringify(data));
+  localStorage.setItem(workspaceStorageKey(LH_KEY), JSON.stringify(data));
 }
 
 export function readBilties(): Bilty[] {
-  if (typeof window === "undefined") return seedBilties();
+  if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(BILTY_KEY);
-    if (!raw) return seedBilties();
+    const raw = localStorage.getItem(workspaceStorageKey(BILTY_KEY));
+    if (!raw) return isDemoWorkspace() ? seedBilties() : [];
     return JSON.parse(raw) as Bilty[];
   } catch {
-    return seedBilties();
+    return isDemoWorkspace() ? seedBilties() : [];
   }
 }
 
 export function writeBilties(items: Bilty[]) {
-  localStorage.setItem(BILTY_KEY, JSON.stringify(items));
+  localStorage.setItem(workspaceStorageKey(BILTY_KEY), JSON.stringify(items));
 }
 
 export function formatInr(n: number) {
@@ -180,3 +201,4 @@ export const PAYMENT_TERMS = [
   "To Be Paid",
   "FOC",
 ];
+

@@ -1,5 +1,7 @@
 
 import { seedRecords, type RecordRow } from "@/lib/demo-data";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { isDemoWorkspace, workspaceStorageKey } from "@/lib/workspace";
 import {
   createContext,
   useCallback,
@@ -18,29 +20,41 @@ type Ctx = {
 const RecordsContext = createContext<Ctx | null>(null);
 const RECORDS_KEY = "transportos-records";
 
-function readRecords() {
+function readRecords(email: string) {
+  const seed = isDemoWorkspace(email) ? seedRecords : {};
   try {
-    const saved = localStorage.getItem(RECORDS_KEY);
-    return saved ? { ...seedRecords, ...JSON.parse(saved) } as typeof seedRecords : seedRecords;
+    const saved = localStorage.getItem(workspaceStorageKey(RECORDS_KEY, email));
+    return saved ? { ...seed, ...JSON.parse(saved) } as typeof seedRecords : seed;
   } catch {
-    return seedRecords;
+    return seed;
   }
 }
 
 export function RecordsProvider({ children }: { children: ReactNode }) {
-  const [store, setStore] = useState(readRecords);
+  const { user, ready } = useAuth();
+  const email = user?.email.trim().toLowerCase() || "";
+  const [store, setStore] = useState<Record<string, RecordRow[]>>({});
+  const [loadedEmail, setLoadedEmail] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!ready) return;
+    setStore(email ? readRecords(email) : {});
+    setLoadedEmail(email);
+  }, [email, ready]);
+
+  useEffect(() => {
+    if (!ready || !email || loadedEmail !== email) return;
     try {
-      localStorage.setItem(RECORDS_KEY, JSON.stringify(store));
+      localStorage.setItem(workspaceStorageKey(RECORDS_KEY, email), JSON.stringify(store));
     } catch {
       // Keep the current session usable when browser storage is unavailable.
     }
-  }, [store]);
+  }, [email, loadedEmail, ready, store]);
 
-  const get = useCallback((key: string) => store[key] ?? [], [store]);
+  const get = useCallback((key: string) => loadedEmail === email ? store[key] ?? [] : [], [email, loadedEmail, store]);
 
   const add = useCallback((key: string, cells: string[], status = "Open") => {
+    if (!email || loadedEmail !== email) return;
     setStore((prev) => {
       const list = prev[key] ?? [];
       const id = `${key.slice(0, 2).toUpperCase()}-${1000 + list.length + 1}`;
@@ -54,7 +68,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
       }
       return { ...prev, [key]: [next, ...list] };
     });
-  }, []);
+  }, [email, loadedEmail]);
 
   const value = useMemo(() => ({ get, add }), [get, add]);
   return (

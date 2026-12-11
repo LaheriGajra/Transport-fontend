@@ -41,8 +41,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [companyName, setCompanyName] = useState("");
   const [adminName, setAdminName] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState(mode === "login" ? DEMO_EMAIL : "");
-  const [password, setPassword] = useState(mode === "login" ? DEMO_PASSWORD : "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [error, setError] = useState("");

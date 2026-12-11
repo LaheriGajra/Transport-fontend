@@ -5,9 +5,11 @@ import { marketingPlans } from "@/lib/content";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { readBilties } from "@/lib/company";
+import { DemoCheckout } from "@/components/payment/DemoCheckout";
+import { workspaceStorageKey } from "@/lib/workspace";
 
 function nextLrSequence() {
-  const saved = Number(localStorage.getItem("transweb-lr-next"));
+  const saved = Number(localStorage.getItem(workspaceStorageKey("transweb-lr-next")));
   if (Number.isInteger(saved) && saved > 0) return String(saved);
   const latest = readBilties().reduce((max, lr) => Math.max(max, Number(lr.lrNumber.match(/\d+/)?.[0]) || 0), 24080);
   return String(latest + 1);
@@ -15,11 +17,15 @@ function nextLrSequence() {
 
 export default function SettingsPage() {
   const { preference, setPreference } = useTheme();
-  const [plan, setPlan] = useState("growth");
-  const [activePlan, setActivePlan] = useState("growth");
+  const [plan, setPlan] = useState("starter");
+  const [activePlan, setActivePlan] = useState(() => {
+    const saved = localStorage.getItem(workspaceStorageKey("transportos-plan"));
+    try { return saved ? (JSON.parse(saved) as { planId?: string }).planId || "" : ""; } catch { return ""; }
+  });
+  const [checkoutPlan, setCheckoutPlan] = useState<(typeof marketingPlans)[number] | null>(null);
   const [planNotice, setPlanNotice] = useState("");
   const [lrSequence, setLrSequence] = useState(nextLrSequence);
-  const [invoiceSequence, setInvoiceSequence] = useState(() => localStorage.getItem("transweb-invoice-next") || "902");
+  const [invoiceSequence, setInvoiceSequence] = useState(() => localStorage.getItem(workspaceStorageKey("transweb-invoice-next")) || "902");
   const [sequenceNotice, setSequenceNotice] = useState("");
 
   const saveSequences = () => {
@@ -27,8 +33,8 @@ export default function SettingsPage() {
       setSequenceNotice("Enter a whole number greater than zero for each sequence.");
       return;
     }
-    localStorage.setItem("transweb-lr-next", String(Number(lrSequence)));
-    localStorage.setItem("transweb-invoice-next", String(Number(invoiceSequence)));
+    localStorage.setItem(workspaceStorageKey("transweb-lr-next"), String(Number(lrSequence)));
+    localStorage.setItem(workspaceStorageKey("transweb-invoice-next"), String(Number(invoiceSequence)));
     setSequenceNotice("Document sequences saved for this browser workspace.");
   };
 
@@ -91,7 +97,7 @@ export default function SettingsPage() {
 
       <section className="rounded-[28px] border border-line bg-panel p-6 shadow-soft">
         <h2 className="font-display text-xl font-bold text-navy">Active plan</h2>
-        <p className="mt-1 text-sm text-muted">Choose a plan to preview it. This demo saves your selection in this session only.</p>
+          <p className="mt-1 text-sm text-muted">Activate a plan through the demo checkout. It records a simulated payment and never charges money.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {marketingPlans.map((p) => (
             <button
@@ -120,12 +126,13 @@ export default function SettingsPage() {
           ))}
         </div>
         <div className="mt-5">
-          <Button variant="accent" disabled={plan === activePlan} onClick={() => { setActivePlan(plan); setPlanNotice("Plan updated for this demo session."); }}>
-            {plan === activePlan ? "Current plan selected" : "Select this plan"}
+          <Button variant="accent" disabled={!plan || plan === activePlan} onClick={() => { setCheckoutPlan(marketingPlans.find((item) => item.id === plan) || null); setPlanNotice(""); }}>
+            {plan === activePlan ? "Current plan active" : "Continue to demo checkout"}
           </Button>
           {planNotice && <span role="status" className="ml-3 text-sm font-semibold text-good">{planNotice}</span>}
         </div>
       </section>
+      {checkoutPlan && <DemoCheckout plan={checkoutPlan} onClose={() => setCheckoutPlan(null)} onSuccess={() => { setActivePlan(checkoutPlan.id); setPlan(checkoutPlan.id); setPlanNotice("Demo plan activated. No real payment was taken."); }} />}
     </div>
   );
 }

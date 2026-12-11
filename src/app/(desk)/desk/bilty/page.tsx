@@ -15,6 +15,7 @@ import {
   type Letterhead,
   type LrCopy,
 } from "@/lib/company";
+import { workspaceStorageKey } from "@/lib/workspace";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronLeft,
@@ -218,13 +219,13 @@ function BiltyContent() {
 
   const onSave = () => {
     if (!form.consignor.trim() || !form.consignee.trim()) return;
-    const configuredNext = Number(localStorage.getItem("transweb-lr-next"));
+    const configuredNext = Number(localStorage.getItem(workspaceStorageKey("transweb-lr-next")));
     const latestNumber = items.reduce(
       (highest, item) => Math.max(highest, Number(item.lrNumber.match(/\d+/)?.[0]) || 0),
       24080,
     );
     const n = Number.isInteger(configuredNext) && configuredNext > 0 ? configuredNext : latestNumber + 1;
-    localStorage.setItem("transweb-lr-next", String(n + 1));
+    localStorage.setItem(workspaceStorageKey("transweb-lr-next"), String(n + 1));
     const bilty: Bilty = {
       id: `b-${Date.now()}`,
       lrNumber: `LR-${n}`,
